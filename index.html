@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>FlagQuest — Ultimate Map Flag Game</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+    <script src="world-map-sdk.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            height: 100%;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #090d16;
+            color: #f8fafc;
+            overflow: hidden;
+        }
+
+        .game-layout {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+
+        #map-container {
+            flex: 1;
+            height: 100%;
+            position: relative;
+        }
+
+        .sidebar {
+            width: 400px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(20px);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 10;
+            overflow-y: auto;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #38bdf8, #6366f1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+        }
+
+        .header-brand h1 {
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-brand p {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .question-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .flag-display {
+            min-height: 95px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: bounceIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .flag-display img {
+            width: 140px;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .question-instruction {
+            font-size: 0.95rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .controls-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .control-label {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        select {
+            background: rgba(15, 23, 42, 0.8);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #38bdf8, #0284c7);
+            color: #0f172a;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            opacity: 0.95;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .feedback-banner {
+            font-weight: 700;
+            font-size: 0.95rem;
+            padding: 10px 16px;
+            border-radius: 8px;
+            text-align: center;
+            display: none;
+        }
+        .feedback-banner.success { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+        .feedback-banner.error { background: rgba(244, 63, 94, 0.2); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.4); }
+
+        .game-overlay-msg {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            z-index: 100;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-layout">
+    <div id="map-container">
+        <div class="game-overlay-msg" id="overlayMsg">🌍 Click the correct country on the world map!</div>
+    </div>
+
+    <div class="sidebar">
+        <div class="header-brand">
+            <div class="brand-icon">🎌</div>
+            <div>
+                <h1>FlagQuest</h1>
+                <p>Interactive Map Geography Game</p>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Score</span>
+                <span class="stat-value" id="scoreVal">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Streak</span>
+                <span class="stat-value" id="streakVal">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">High Score</span>
+                <span class="stat-value" id="highScoreVal">0</span>
+            </div>
+        </div>
+
+        <div class="question-card" id="questionCard">
+            <div class="flag-display" id="flagDisplay">
+                <img id="flagImg" src="" alt="Country Flag">
+            </div>
+            <div class="question-instruction" id="questionInstruction">Find this country on the map!</div>
+        </div>
+
+        <div class="feedback-banner" id="feedbackBanner">Correct! Well done.</div>
+
+        <div class="controls-card">
+            <div class="control-row">
+                <span class="control-label">Region</span>
+                <select id="regionSelect">
+                    <option value="all">All World (120+ Countries)</option>
+                    <option value="europe">Europe</option>
+                    <option value="americas">Americas</option>
+                    <option value="asia">Asia &amp; Oceania</option>
+                    <option value="africa">Africa</option>
+                </select>
+            </div>
+        </div>
+
+        <button class="btn btn-secondary" id="restartBtn">Reset Game</button>
+    </div>
+</div>
+
+<script>
+    const COUNTRIES = [
+        // Americas
+        { name: "United States", aliases: ["United States", "United States of America", "USA"], code: "us", region: "americas", id: "840" },
+        { name: "Canada", aliases: ["Canada"], code: "ca", region: "americas", id: "124" },
+        { name: "Brazil", aliases: ["Brazil"], code: "br", region: "americas", id: "076" },
+        { name: "Mexico", aliases: ["Mexico"], code: "mx", region: "americas", id: "484" },
+        { name: "Argentina", aliases: ["Argentina"], code: "ar", region: "americas", id: "032" },
+        { name: "Colombia", aliases: ["Colombia"], code: "co", region: "americas", id: "170" },
+        { name: "Peru", aliases: ["Peru"], code: "pe", region: "americas", id: "604" },
+        { name: "Venezuela", aliases: ["Venezuela"], code: "ve", region: "americas", id: "862" },
+        { name: "Chile", aliases: ["Chile"], code: "cl", region: "americas", id: "152" },
+        { name: "Ecuador", aliases: ["Ecuador"], code: "ec", region: "americas", id: "218" },
+        { name: "Bolivia", aliases: ["Bolivia"], code: "bo", region: "americas", id: "068" },
+        { name: "Paraguay", aliases: ["Paraguay"], code: "py", region: "americas", id: "600" },
+        { name: "Uruguay", aliases: ["Uruguay"], code: "uy", region: "americas", id: "858" },
+        { name: "Cuba", aliases: ["Cuba"], code: "cu", region: "americas", id: "192" },
+        { name: "Guatemala", aliases: ["Guatemala"], code: "gt", region: "americas", id: "320" },
+        { name: "Honduras", aliases: ["Honduras"], code: "hn", region: "americas", id: "340" },
+        { name: "Nicaragua", aliases: ["Nicaragua"], code: "ni", region: "americas", id: "558" },
+        { name: "Costa Rica", aliases: ["Costa Rica"], code: "cr", region: "americas", id: "188" },
+        { name: "Panama", aliases: ["Panama"], code: "pa", region: "americas", id: "591" },
+        { name: "Dominican Republic", aliases: ["Dominican Republic"], code: "do", region: "americas", id: "214" },
+
+        // Europe
+        { name: "United Kingdom", aliases: ["United Kingdom", "UK"], code: "gb", region: "europe", id: "826" },
+        { name: "France", aliases: ["France"], code: "fr", region: "europe", id: "250" },
+        { name: "Germany", aliases: ["Germany"], code: "de", region: "europe", id: "276" },
+        { name: "Italy", aliases: ["Italy"], code: "it", region: "europe", id: "380" },
+        { name: "Spain", aliases: ["Spain"], code: "es", region: "europe", id: "724" },
+        { name: "Ukraine", aliases: ["Ukraine"], code: "ua", region: "europe", id: "804" },
+        { name: "Poland", aliases: ["Poland"], code: "pl", region: "europe", id: "616" },
+        { name: "Romania", aliases: ["Romania"], code: "ro", region: "europe", id: "642" },
+        { name: "Netherlands", aliases: ["Netherlands"], code: "nl", region: "europe", id: "528" },
+        { name: "Belgium", aliases: ["Belgium"], code: "be", region: "europe", id: "056" },
+        { name: "Greece", aliases: ["Greece"], code: "gr", region: "europe", id: "300" },
+        { name: "Czech Republic", aliases: ["Czech Republic", "Czechia"], code: "cz", region: "europe", id: "203" },
+        { name: "Sweden", aliases: ["Sweden"], code: "se", region: "europe", id: "752" },
+        { name: "Portugal", aliases: ["Portugal"], code: "pt", region: "europe", id: "620" },
+        { name: "Hungary", aliases: ["Hungary"], code: "hu", region: "europe", id: "348" },
+        { name: "Austria", aliases: ["Austria"], code: "at", region: "europe", id: "040" },
+        { name: "Switzerland", aliases: ["Switzerland"], code: "ch", region: "europe", id: "756" },
+        { name: "Bulgaria", aliases: ["Bulgaria"], code: "bg", region: "europe", id: "100" },
+        { name: "Denmark", aliases: ["Denmark"], code: "dk", region: "europe", id: "208" },
+        { name: "Finland", aliases: ["Finland"], code: "fi", region: "europe", id: "246" },
+        { name: "Slovakia", aliases: ["Slovakia"], code: "sk", region: "europe", id: "703" },
+        { name: "Norway", aliases: ["Norway"], code: "no", region: "europe", id: "578" },
+        { name: "Ireland", aliases: ["Ireland"], code: "ie", region: "europe", id: "372" },
+        { name: "Croatia", aliases: ["Croatia"], code: "hr", region: "europe", id: "191" },
+        { name: "Albania", aliases: ["Albania"], code: "al", region: "europe", id: "008" },
+        { name: "Lithuania", aliases: ["Lithuania"], code: "lt", region: "europe", id: "440" },
+        { name: "Slovenia", aliases: ["Slovenia"], code: "si", region: "europe", id: "705" },
+        { name: "Latvia", aliases: ["Latvia"], code: "lv", region: "europe", id: "428" },
+        { name: "Estonia", aliases: ["Estonia"], code: "ee", region: "europe", id: "233" },
+        { name: "Iceland", aliases: ["Iceland"], code: "is", region: "europe", id: "352" },
+        { name: "Serbia", aliases: ["Serbia"], code: "rs", region: "europe", id: "688" },
+        { name: "Bosnia and Herzegovina", aliases: ["Bosnia and Herzegovina"], code: "ba", region: "europe", id: "070" },
+
+        // Asia & Oceania
+        { name: "China", aliases: ["China"], code: "cn", region: "asia", id: "156" },
+        { name: "India", aliases: ["India"], code: "in", region: "asia", id: "356" },
+        { name: "Indonesia", aliases: ["Indonesia"], code: "id", region: "asia", id: "360" },
+        { name: "Pakistan", aliases: ["Pakistan"], code: "pk", region: "asia", id: "586" },
+        { name: "Bangladesh", aliases: ["Bangladesh"], code: "bd", region: "asia", id: "050" },
+        { name: "Japan", aliases: ["Japan"], code: "jp", region: "asia", id: "392" },
+        { name: "Philippines", aliases: ["Philippines"], code: "ph", region: "asia", id: "608" },
+        { name: "Vietnam", aliases: ["Vietnam"], code: "vn", region: "asia", id: "704" },
+        { name: "Turkey", aliases: ["Turkey"], code: "tr", region: "asia", id: "792" },
+        { name: "Iran", aliases: ["Iran"], code: "ir", region: "asia", id: "364" },
+        { name: "Thailand", aliases: ["Thailand"], code: "th", region: "asia", id: "764" },
+        { name: "Myanmar", aliases: ["Myanmar"], code: "mm", region: "asia", id: "104" },
+        { name: "South Korea", aliases: ["South Korea", "Korea, Republic of"], code: "kr", region: "asia", id: "410" },
+        { name: "Iraq", aliases: ["Iraq"], code: "iq", region: "asia", id: "368" },
+        { name: "Afghanistan", aliases: ["Afghanistan"], code: "af", region: "asia", id: "004" },
+        { name: "Saudi Arabia", aliases: ["Saudi Arabia"], code: "sa", region: "asia", id: "682" },
+        { name: "Uzbekistan", aliases: ["Uzbekistan"], code: "uz", region: "asia", id: "860" },
+        { name: "Malaysia", aliases: ["Malaysia"], code: "my", region: "asia", id: "458" },
+        { name: "Yemen", aliases: ["Yemen"], code: "ye", region: "asia", id: "887" },
+        { name: "Nepal", aliases: ["Nepal"], code: "np", region: "asia", id: "524" },
+        { name: "North Korea", aliases: ["North Korea"], code: "kp", region: "asia", id: "408" },
+        { name: "Sri Lanka", aliases: ["Sri Lanka"], code: "lk", region: "asia", id: "144" },
+        { name: "Kazakhstan", aliases: ["Kazakhstan"], code: "kz", region: "asia", id: "398" },
+        { name: "Syria", aliases: ["Syria"], code: "sy", region: "asia", id: "760" },
+        { name: "Cambodia", aliases: ["Cambodia"], code: "kh", region: "asia", id: "116" },
+        { name: "Jordan", aliases: ["Jordan"], code: "jo", region: "asia", id: "400" },
+        { name: "Azerbaijan", aliases: ["Azerbaijan"], code: "az", region: "asia", id: "031" },
+        { name: "United Arab Emirates", aliases: ["United Arab Emirates"], code: "ae", region: "asia", id: "784" },
+        { name: "Tajikistan", aliases: ["Tajikistan"], code: "tj", region: "asia", id: "762" },
+        { name: "Israel", aliases: ["Israel"], code: "il", region: "asia", id: "376" },
+        { name: "Laos", aliases: ["Laos"], code: "la", region: "asia", id: "418" },
+        { name: "Lebanon", aliases: ["Lebanon"], code: "lb", region: "asia", id: "422" },
+        { name: "Kyrgyzstan", aliases: ["Kyrgyzstan"], code: "kg", region: "asia", id: "417" },
+        { name: "Turkmenistan", aliases: ["Turkmenistan"], code: "tm", region: "asia", id: "795" },
+        { name: "Singapore", aliases: ["Singapore"], code: "sg", region: "asia", id: "702" },
+        { name: "Oman", aliases: ["Oman"], code: "om", region: "asia", id: "512" },
+        { name: "Kuwait", aliases: ["Kuwait"], code: "kw", region: "asia", id: "414" },
+        { name: "Georgia", aliases: ["Georgia"], code: "ge", region: "asia", id: "268" },
+        { name: "Mongolia", aliases: ["Mongolia"], code: "mn", region: "asia", id: "496" },
+        { name: "Armenia", aliases: ["Armenia"], code: "am", region: "asia", id: "051" },
+        { name: "Qatar", aliases: ["Qatar"], code: "qa", region: "asia", id: "634" },
+        { name: "Bahrain", aliases: ["Bahrain"], code: "bh", region: "asia", id: "048" },
+        { name: "Cyprus", aliases: ["Cyprus"], code: "cy", region: "asia", id: "196" },
+        { name: "Australia", aliases: ["Australia"], code: "au", region: "asia", id: "036" },
+        { name: "New Zealand", aliases: ["New Zealand"], code: "nz", region: "asia", id: "554" },
+        { name: "Papua New Guinea", aliases: ["Papua New Guinea"], code: "pg", region: "asia", id: "598" },
+        { name: "Fiji", aliases: ["Fiji"], code: "fj", region: "asia", id: "242" },
+
+        // Africa
+        { name: "Nigeria", aliases: ["Nigeria"], code: "ng", region: "africa", id: "566" },
+        { name: "Ethiopia", aliases: ["Ethiopia"], code: "et", region: "africa", id: "231" },
+        { name: "Egypt", aliases: ["Egypt"], code: "eg", region: "africa", id: "818" },
+        { name: "Democratic Republic of the Congo", aliases: ["Democratic Republic of the Congo", "DRC"], code: "cd", region: "africa", id: "180" },
+        { name: "Tanzania", aliases: ["Tanzania"], code: "tz", region: "africa", id: "834" },
+        { name: "South Africa", aliases: ["South Africa"], code: "za", region: "africa", id: "710" },
+        { name: "Kenya", aliases: ["Kenya"], code: "ke", region: "africa", id: "404" },
+        { name: "Uganda", aliases: ["Uganda"], code: "ug", region: "africa", id: "800" },
+        { name: "Sudan", aliases: ["Sudan"], code: "sd", region: "africa", id: "729" },
+        { name: "Algeria", aliases: ["Algeria"], code: "dz", region: "africa", id: "012" },
+        { name: "Morocco", aliases: ["Morocco"], code: "ma", region: "africa", id: "504" },
+        { name: "Angola", aliases: ["Angola"], code: "ao", region: "africa", id: "024" },
+        { name: "Mozambique", aliases: ["Mozambique"], code: "mz", region: "africa", id: "508" },
+        { name: "Ghana", aliases: ["Ghana"], code: "gh", region: "africa", id: "288" },
+        { name: "Madagascar", aliases: ["Madagascar"], code: "mg", region: "africa", id: "450" },
+        { name: "Cameroon", aliases: ["Cameroon"], code: "cm", region: "africa", id: "120" },
+        { name: "Ivory Coast", aliases: ["Ivory Coast", "Côte d'Ivoire"], code: "ci", region: "africa", id: "384" },
+        { name: "Niger", aliases: ["Niger"], code: "ne", region: "africa", id: "562" },
+        { name: "Burkina Faso", aliases: ["Burkina Faso"], code: "bf", region: "africa", id: "854" },
+        { name: "Mali", aliases: ["Mali"], code: "ml", region: "africa", id: "466" },
+        { name: "Malawi", aliases: ["Malawi"], code: "mw", region: "africa", id: "454" },
+        { name: "Zambia", aliases: ["Zambia"], code: "zm", region: "africa", id: "894" },
+        { name: "Chad", aliases: ["Chad"], code: "td", region: "africa", id: "148" },
+        { name: "Somalia", aliases: ["Somalia"], code: "so", region: "africa", id: "706" },
+        { name: "Senegal", aliases: ["Senegal"], code: "sn", region: "africa", id: "686" },
+        { name: "Zimbabwe", aliases: ["Zimbabwe"], code: "zw", region: "africa", id: "716" },
+        { name: "Guinea", aliases: ["Guinea"], code: "gn", region: "africa", id: "324" },
+        { name: "Rwanda", aliases: ["Rwanda"], code: "rw", region: "africa", id: "646" },
+        { name: "Benin", aliases: ["Benin"], code: "bj", region: "africa", id: "204" },
+        { name: "Burundi", aliases: ["Burundi"], code: "bi", region: "africa", id: "108" },
+        { name: "Tunisia", aliases: ["Tunisia"], code: "tn", region: "africa", id: "788" },
+        { name: "South Sudan", aliases: ["South Sudan"], code: "ss", region: "africa", id: "728" },
+        { name: "Togo", aliases: ["Togo"], code: "tg", region: "africa", id: "768" },
+        { name: "Sierra Leone", aliases: ["Sierra Leone"], code: "sl", region: "africa", id: "694" },
+        { name: "Libya", aliases: ["Libya"], code: "ly", region: "africa", id: "434" },
+        { name: "Congo", aliases: ["Congo"], code: "cg", region: "africa", id: "178" },
+        { name: "Liberia", aliases: ["Liberia"], code: "lr", region: "africa", id: "430" },
+        { name: "Mauritania", aliases: ["Mauritania"], code: "mr", region: "africa", id: "478" },
+        { name: "Namibia", aliases: ["Namibia"], code: "na", region: "africa", id: "516" },
+        { name: "Botswana", aliases: ["Botswana"], code: "bw", region: "africa", id: "072" },
+        { name: "Gabon", aliases: ["Gabon"], code: "ga", region: "africa", id: "266" },
+        { name: "Lesotho", aliases: ["Lesotho"], code: "ls", region: "africa", id: "426" },
+        { name: "Mauritius", aliases: ["Mauritius"], code: "mu", region: "africa", id: "480" },
+        { name: "Eswatini", aliases: ["Eswatini"], code: "sz", region: "africa", id: "748" },
+        { name: "Djibouti", aliases: ["Djibouti"], code: "dj", region: "africa", id: "262" }
+    ];
+
+    let score = 0;
+    let streak = 0;
+    let highScore = localStorage.getItem('flagquest_highscore') || 0;
+    let currentCountry = null;
+    let isAnswered = false;
+    let selectedRegion = 'all';
+    let autoNextTimer = null;
+    let mapSDK = null;
+    let guessedCountryIds = new Set();
+
+    function initMap() {
+        mapSDK = new WorldMapSDK('#map-container', {
+            defaultColor: '#1e293b',
+            hoverColor: '#38bdf8',
+            selectedColor: '#10b981',
+            waterColor: '#090d16',
+            showCountryNameInTooltip: false, // Hide country names on hover to make game challenging
+            onCountryClick: (country, event) => {
+                handleMapClick(country);
+            }
+        });
+    }
+
+    function playSound(type) {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            if (type === 'success') {
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(660, now + 0.1);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else {
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.setValueAtTime(150, now + 0.15);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+        } catch(e) {}
+    }
+
+    function updateStatsDisplay() {
+        document.getElementById('scoreVal').textContent = score;
+        document.getElementById('streakVal').textContent = streak;
+        document.getElementById('highScoreVal').textContent = highScore;
+    }
+
+    function getFilteredCountries() {
+        if (selectedRegion === 'all') return COUNTRIES;
+        return COUNTRIES.filter(c => c.region === selectedRegion);
+    }
+
+    function nextQuestion() {
+        isAnswered = false;
+        if (autoNextTimer) clearTimeout(autoNextTimer);
+
+        const banner = document.getElementById('feedbackBanner');
+        banner.style.display = 'none';
+
+        const pool = getFilteredCountries();
+        let available = pool.filter(c => !guessedCountryIds.has(c.id));
+
+        if (available.length === 0) {
+            guessedCountryIds.clear();
+            available = pool;
+        }
+
+        currentCountry = available[Math.floor(Math.random() * available.length)];
+
+        const flagImg = document.getElementById('flagImg');
+        flagImg.src = `https://flagcdn.com/w320/${currentCountry.code}.png`;
+
+        const flagEl = document.getElementById('flagDisplay');
+        flagEl.style.animation = 'none';
+        flagEl.offsetHeight;
+        flagEl.style.animation = 'bounceIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+
+        document.getElementById('questionInstruction').textContent = `Find ${currentCountry.name} on the map!`;
+    }
+
+    function handleMapClick(clickedCountryFeature) {
+        if (!currentCountry || !clickedCountryFeature || isAnswered) return;
+
+        const banner = document.getElementById('feedbackBanner');
+        banner.style.display = 'block';
+
+        const clickedId = String(clickedCountryFeature.id);
+        const targetId = String(currentCountry.id);
+        const clickedName = (clickedCountryFeature.properties?.name || '').trim().toLowerCase();
+
+        const isIdMatch = clickedId === targetId;
+        const isNameMatch = currentCountry.aliases.some(alias => alias.toLowerCase() === clickedName);
+        const isCorrect = isIdMatch || isNameMatch;
+
+        if (isCorrect) {
+            isAnswered = true;
+            guessedCountryIds.add(currentCountry.id);
+            score += 15 + (streak * 3);
+            streak++;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('flagquest_highscore', highScore);
+            }
+            mapSDK.setCountryColor(clickedCountryFeature.id, '#10b981');
+            banner.className = 'feedback-banner success';
+            banner.textContent = `Correct! That is ${currentCountry.name}! 🎉`;
+            playSound('success');
+
+            updateStatsDisplay();
+            autoNextTimer = setTimeout(nextQuestion, 1200);
+        } else {
+            streak = 0;
+            guessedCountryIds.clear();
+            if (mapSDK) mapSDK.resetAll();
+            updateStatsDisplay();
+
+            mapSDK.setCountryColor(clickedCountryFeature.id, '#f43f5e');
+            banner.className = 'feedback-banner error';
+            banner.textContent = `Incorrect! Streak lost. Try again!`;
+            playSound('error');
+
+            setTimeout(() => {
+                mapSDK.resetCountry(clickedCountryFeature.id);
+                nextQuestion();
+            }, 2000);
+        }
+    }
+
+    document.getElementById('restartBtn').addEventListener('click', () => {
+        score = 0;
+        streak = 0;
+        guessedCountryIds.clear();
+        updateStatsDisplay();
+        if (mapSDK) mapSDK.resetAll();
+        nextQuestion();
+    });
+
+    document.getElementById('regionSelect').addEventListener('change', (e) => {
+        selectedRegion = e.target.value;
+        guessedCountryIds.clear();
+        if (mapSDK) mapSDK.resetAll();
+        nextQuestion();
+    });
+
+    updateStatsDisplay();
+    initMap();
+    setTimeout(nextQuestion, 800);
+</script>
+
+</body>
+</html>

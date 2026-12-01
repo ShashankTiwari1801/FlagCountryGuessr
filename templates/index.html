@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>FlagQuest — Ultimate Map Flag Game (FastAPI)</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+    <script src="/static/world-map-sdk.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<div class="game-layout">
+    <div id="map-container">
+        <div class="game-overlay-msg" id="overlayMsg">🌍 Click the correct country on the world map!</div>
+    </div>
+
+    <div class="sidebar">
+        <div class="header-brand">
+            <div class="brand-icon">🎌</div>
+            <div>
+                <h1>FlagQuest</h1>
+                <p>Interactive Map Geography Game</p>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Score</span>
+                <span class="stat-value" id="scoreVal">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Streak</span>
+                <span class="stat-value" id="streakVal">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">High Score</span>
+                <span class="stat-value" id="highScoreVal">0</span>
+            </div>
+        </div>
+
+        <div class="question-card" id="questionCard">
+            <div class="flag-display" id="flagDisplay">
+                <img id="flagImg" src="" alt="Country Flag">
+            </div>
+            <div class="question-instruction" id="questionInstruction">Find this country on the map!</div>
+        </div>
+
+        <div class="feedback-banner" id="feedbackBanner">Correct! Well done.</div>
+
+        <div class="controls-card">
+            <div class="control-row">
+                <span class="control-label">Region</span>
+                <select id="regionSelect">
+                    <option value="all">All World (120+ Countries)</option>
+                    <option value="europe">Europe</option>
+                    <option value="americas">Americas</option>
+                    <option value="asia">Asia &amp; Oceania</option>
+                    <option value="africa">Africa</option>
+                </select>
+            </div>
+        </div>
+
+        <button class="btn btn-secondary" id="restartBtn">Reset Game</button>
+    </div>
+</div>
+
+<!-- Modular JS Scripts -->
+<script src="/static/js/countries.js"></script>
+<script src="/static/js/game.js"></script>
+
+</body>
+</html>
